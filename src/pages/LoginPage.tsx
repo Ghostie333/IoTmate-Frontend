@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { loginUser } from "../api/authApi";
 import { useAuth } from "../hooks/useAuth";
+import { Icon } from "../components/Icon";
 import type { LoginUserDto } from "../types/users/LoginUserDto";
 
 export default function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { refresh } = useAuth();
   const [formData, setFormData] = useState<LoginUserDto>({
     email: "",
@@ -17,27 +19,29 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, checked, type } = event.target;
+    setFormData((current) => ({
+      ...current,
       [name]: type === "checkbox" ? checked : value,
     }));
   };
 
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setSubmitting(true);
     setError(null);
 
     try {
       const result = await loginUser(formData);
-      if (result.succeeded) {
-        await refresh();
-        navigate("/rooms");
-      } else {
-        setError(result.errors.join(" "));
+      if (!result.succeeded) {
+        setError(result.errors.join(" ") || t("auth.loginFailed"));
+        return;
       }
+
+      await refresh();
+      const destination = (location.state as { from?: string } | null)?.from ?? "/rooms";
+      navigate(destination, { replace: true });
     } catch {
       setError(t("errors.unexpectedError"));
     } finally {
@@ -45,75 +49,84 @@ export default function LoginPage() {
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-slate-700 bg-slate-950/60 p-2.5 text-slate-100 placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+  const inputClass = "w-full rounded-xl border border-[#dce5dc] bg-white px-3.5 py-3 text-sm text-[#20332a] placeholder:text-[#9aa59c] outline-none transition focus:border-[#5a9272] focus:ring-4 focus:ring-[#5a9272]/10";
 
   return (
-    <div className="flex min-h-[calc(100vh-64px)] items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <h1 className="mb-6 text-center text-2xl font-bold text-white">
-          {t("auth.loginTitle")}
-        </h1>
+    <div className="mx-auto grid min-h-[calc(100vh-180px)] max-w-5xl items-center gap-8 py-8 lg:grid-cols-[1fr_0.8fr] lg:gap-16">
+      <section className="hidden max-w-xl lg:block">
+        <p className="text-xs font-semibold uppercase tracking-[0.17em] text-[#698275]">{t("auth.eyebrow")}</p>
+        <h1 className="mt-4 text-5xl font-semibold leading-[1.08] tracking-[-0.06em] text-[#17241f]">{t("auth.loginTitle")}</h1>
+        <p className="mt-5 max-w-md text-base leading-7 text-[#6c7970]">{t("auth.loginDescription")}</p>
+        <div className="mt-8 flex items-center gap-3 text-sm text-[#65756a]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e6efe7] text-[#28634d]"><Icon name="wifi" size={18} /></span>
+          {t("auth.privateHome")}
+        </div>
+      </section>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <section className="mx-auto w-full max-w-md rounded-[24px] border border-[#e1e8e1] bg-white p-6 shadow-[0_16px_50px_rgba(27,48,38,0.07)] sm:p-9">
+        <div className="mb-7 lg:hidden">
+          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#698275]">{t("auth.eyebrow")}</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-[#17241f]">{t("auth.loginTitle")}</h1>
+        </div>
+        <div className="mb-7 hidden lg:block">
+          <h2 className="text-xl font-semibold tracking-[-0.03em] text-[#20332a]">{t("auth.welcomeBack")}</h2>
+          <p className="mt-1 text-sm text-[#7b877e]">{t("auth.signInToContinue")}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-300">
-              {t("auth.email")}
-            </label>
+            <label htmlFor="email" className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("auth.email")}</label>
             <input
+              id="email"
               type="email"
               name="email"
               value={formData.email}
               onChange={handleChange}
-              placeholder="twoj@email.com"
+              autoComplete="email"
+              placeholder="jan@example.com"
               className={inputClass}
               required
             />
           </div>
-
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-300">
-              {t("auth.password")}
-            </label>
+            <label htmlFor="password" className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("auth.password")}</label>
             <input
+              id="password"
               type="password"
               name="password"
               value={formData.password}
               onChange={handleChange}
+              autoComplete="current-password"
               placeholder="••••••••"
               className={inputClass}
               required
             />
           </div>
-
-          <div className="flex items-center gap-2 pt-1">
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#647168]">
             <input
               type="checkbox"
-              id="isPersistent"
               name="isPersistent"
               checked={formData.isPersistent}
               onChange={handleChange}
-              className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+              className="h-4 w-4 rounded border-[#bdcbbf] accent-[#28634d]"
             />
-            <label
-              htmlFor="isPersistent"
-              className="cursor-pointer select-none text-sm font-medium text-slate-300"
-            >
-              {t("auth.rememberMe")}
-            </label>
-          </div>
-
-          {error && <p className="text-sm text-red-400">{error}</p>}
-
+            {t("auth.rememberMe")}
+          </label>
+          {error && <p role="alert" className="rounded-xl border border-[#ecd9d3] bg-[#fff7f4] px-3.5 py-3 text-sm text-[#9a4e3e]">{error}</p>}
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 w-full rounded-lg bg-blue-600 py-2.5 font-semibold text-white shadow-md transition hover:bg-blue-500 active:scale-[0.98] disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#174f40] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#206650] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {t("auth.loginBtn")}
+            {submitting ? t("auth.signingIn") : t("auth.loginBtn")}
+            {!submitting && <Icon name="arrow-right" size={16} />}
           </button>
         </form>
-      </div>
+
+        <p className="mt-6 border-t border-[#edf0ed] pt-5 text-center text-sm text-[#748078]">
+          {t("auth.noAccount")} <Link to="/register" className="font-semibold text-[#28634d] hover:underline">{t("auth.createAccount")}</Link>
+        </p>
+      </section>
     </div>
   );
 }

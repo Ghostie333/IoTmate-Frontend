@@ -2,38 +2,32 @@ import { useState } from "react";
 import { addDeviceToRoom } from "../../api/deviceApi";
 import { toErrorMessage } from "../../api/http";
 import { useTranslation } from "react-i18next";
+import { Icon } from "../../components/Icon";
 
 interface AddDeviceToRoomFormProps {
   roomId: string;
-  onDeviceAdded: () => void;
+  onDeviceAdded: () => void | Promise<void>;
   onClose: () => void;
 }
 
-export default function AddDeviceToRoomForm({
-  roomId,
-  onDeviceAdded,
-  onClose,
-}: AddDeviceToRoomFormProps) {
+const inputClass = "w-full rounded-xl border border-[#dce5dc] bg-white px-3.5 py-3 font-mono text-sm uppercase text-[#20332a] placeholder:normal-case placeholder:text-[#9aa59c] outline-none transition focus:border-[#5a9272] focus:ring-4 focus:ring-[#5a9272]/10";
+
+export default function AddDeviceToRoomForm({ roomId, onDeviceAdded, onClose }: AddDeviceToRoomFormProps) {
   const { t } = useTranslation();
   const [deviceId, setDeviceId] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { value } = e.target;
-    setDeviceId(value);
-  };
-
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedId = deviceId.replace(/[:-]/g, "").trim().toUpperCase();
     setSubmitting(true);
     setError(null);
 
     try {
-      await addDeviceToRoom(roomId, deviceId);
-      setDeviceId("");
+      await addDeviceToRoom(roomId, normalizedId);
+      await onDeviceAdded();
       onClose();
-      onDeviceAdded();
     } catch (err) {
       setError(toErrorMessage(err, t));
     } finally {
@@ -41,57 +35,45 @@ export default function AddDeviceToRoomForm({
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-slate-700 bg-slate-950/60 p-2.5 font-mono text-sm text-slate-100 placeholder-slate-500 uppercase transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
-
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 shadow-xl">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white">
-            {t("devices.addDevice")}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-2.5 py-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-            aria-label="Close"
-          >
-            &times;
-          </button>
+    <form onSubmit={handleSubmit} className="p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf2ed] text-[#28634d]">
+            <Icon name="plus" size={19} />
+          </span>
+          <h2 className="mt-4 text-xl font-semibold tracking-[-0.035em] text-[#20332a]">{t("devices.addDevice")}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#748078]">{t("devices.addDeviceDescription")}</p>
         </div>
+        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg p-2 text-[#7b877e] transition hover:bg-[#f1f4f1] hover:text-[#20332a]">
+          <Icon name="close" size={18} />
+        </button>
+      </div>
 
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="deviceId"
-            className="text-sm font-medium text-slate-300"
-          >
-            {t("devices.deviceId")}
-          </label>
-          <input
-            type="text"
-            name="deviceId"
-            id="deviceId"
-            value={deviceId}
-            onChange={handleChange}
-            required
-            placeholder="E8F60A3665F0"
-            className={inputClass}
-          />
-        </div>
+      <div className="mt-6">
+        <label htmlFor="deviceId" className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("devices.deviceId")}</label>
+        <input
+          autoFocus
+          id="deviceId"
+          name="deviceId"
+          value={deviceId}
+          onChange={(event) => setDeviceId(event.target.value)}
+          required
+          maxLength={17}
+          placeholder="E8:F6:0A:36:65:F0"
+          className={inputClass}
+        />
+        <p className="mt-1.5 text-xs leading-5 text-[#849087]">{t("devices.deviceIdHint")}</p>
+      </div>
 
-        {/* Error field */}
-        <p className="text-sm text-red-400">{error ? error : "\u00A0"}</p>
+      {error && <p role="alert" className="mt-4 rounded-xl border border-[#ecd9d3] bg-[#fff7f4] px-3.5 py-3 text-sm text-[#9a4e3e]">{error}</p>}
 
-        {/* Submit button */}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white transition hover:bg-blue-500 active:scale-[0.98] disabled:opacity-50"
-        >
+      <div className="mt-7 flex flex-col-reverse gap-2 border-t border-[#edf0ed] pt-5 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#65736a] transition hover:bg-[#f3f6f3]">{t("common.cancel")}</button>
+        <button type="submit" disabled={submitting} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#174f40] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#206650] disabled:cursor-not-allowed disabled:opacity-60">
           {submitting ? t("devices.adding") : t("devices.add")}
         </button>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }

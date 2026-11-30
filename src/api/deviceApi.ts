@@ -1,9 +1,14 @@
-import type { RoomDevice } from "../types/devices/DeviceDto";
+import type { RoomDevice, RoomDeviceResponse } from "../types/devices/DeviceDto";
 import type { UpdateDeviceDto } from "../types/devices/UpdateDeviceDto";
 import { http } from "./http";
 
-export const getRoomDevices = (roomId: string) =>
-  http<RoomDevice[]>(`/rooms/${roomId}/devices`);
+export const getRoomDevices = async (roomId: string): Promise<RoomDevice[]> => {
+  const devices = await http<RoomDeviceResponse[]>(`/rooms/${roomId}/devices`);
+  return devices.map((device) => ({
+    ...device,
+    lastSeenAt: new Date(device.lastSeenAt),
+  }));
+};
 
 export const addDeviceToRoom = (roomId: string, deviceId: string) =>
   http<void>(`/rooms/${roomId}/devices`, {

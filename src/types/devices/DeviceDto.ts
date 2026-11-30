@@ -1,11 +1,10 @@
-// Device type
 export const DeviceType = {
   PowerStrip: 1,
   Sensor: 2,
 } as const;
+
 export type DeviceType = (typeof DeviceType)[keyof typeof DeviceType];
 
-// Device type for display
 export const DeviceTypeKey: Record<DeviceType, string> = {
   [DeviceType.PowerStrip]: "devices.typePowerStrip",
   [DeviceType.Sensor]: "devices.typeSensor",
@@ -31,7 +30,17 @@ export interface RoomDevice {
   outletsState: boolean[] | null;
 }
 
-// Device state and status dtos
+export interface RoomDeviceResponse extends Omit<RoomDevice, "lastSeenAt"> {
+  lastSeenAt: string;
+}
+
+export interface SensorReadingPoint {
+  timestamp: Date;
+  data: Record<string, number>;
+}
+
+export type DeviceReadingHistory = Record<string, SensorReadingPoint[]>;
+
 export interface DeviceStatusUpdateDto {
   deviceId: string;
   isOnline: boolean;

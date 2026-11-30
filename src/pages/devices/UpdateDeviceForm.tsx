@@ -3,7 +3,7 @@ import { updateDevice } from "../../api/deviceApi";
 import type { RoomDevice } from "../../types/devices/DeviceDto";
 import { toErrorMessage } from "../../api/http";
 import { useTranslation } from "react-i18next";
-import type { UpdateDeviceDto } from "../../types/devices/UpdateDeviceDto";
+import { Icon } from "../../components/Icon";
 
 interface UpdateDeviceFormProps {
   device: RoomDevice;
@@ -11,31 +11,23 @@ interface UpdateDeviceFormProps {
   onClose: () => void;
 }
 
-export default function UpdateDeviceForm({
-  device,
-  onUpdated,
-  onClose,
-}: UpdateDeviceFormProps) {
+const inputClass = "w-full rounded-xl border border-[#dce5dc] bg-white px-3.5 py-3 text-sm text-[#20332a] placeholder:text-[#9aa59c] outline-none transition focus:border-[#5a9272] focus:ring-4 focus:ring-[#5a9272]/10";
+
+export default function UpdateDeviceForm({ device, onUpdated, onClose }: UpdateDeviceFormProps) {
   const { t } = useTranslation();
-  const [updateForm, setUpdateForm] = useState<UpdateDeviceDto>({
-    newName: device.name,
-  });
+  const [newName, setNewName] = useState(device.name);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setUpdateForm((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setSubmitting(true);
     setError(null);
+
     try {
-      await updateDevice(device.deviceId, updateForm);
+      await updateDevice(device.deviceId, { newName: newName.trim() });
+      await onUpdated();
       onClose();
-      onUpdated();
     } catch (err) {
       setError(toErrorMessage(err, t));
     } finally {
@@ -43,56 +35,34 @@ export default function UpdateDeviceForm({
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-slate-700 bg-slate-950/60 p-2.5 text-slate-100 placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
-
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 shadow-xl">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white">
-            {t("devices.edit")}: {device.name}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-2.5 py-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-            aria-label="Close"
-          >
-            &times;
-          </button>
+    <form onSubmit={handleSubmit} className="p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f2eee5] text-[#916c3f]">
+            <Icon name="edit" size={18} />
+          </span>
+          <h2 className="mt-4 text-xl font-semibold tracking-[-0.035em] text-[#20332a]">{t("devices.edit")}</h2>
+          <p className="mt-1 font-mono text-xs text-[#87938a]">{device.deviceId}</p>
         </div>
+        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg p-2 text-[#7b877e] transition hover:bg-[#f1f4f1] hover:text-[#20332a]">
+          <Icon name="close" size={18} />
+        </button>
+      </div>
 
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="newName"
-            className="text-sm font-medium text-slate-300"
-          >
-            {t("devices.name")}
-          </label>
-          <input
-            type="text"
-            name="newName"
-            id="newName"
-            value={updateForm.newName}
-            onChange={handleChange}
-            required
-            className={inputClass}
-          />
-        </div>
+      <div className="mt-6">
+        <label htmlFor="newName" className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("devices.name")}</label>
+        <input id="newName" name="newName" value={newName} onChange={(event) => setNewName(event.target.value)} className={inputClass} required maxLength={64} autoFocus />
+      </div>
 
-        {/* Error field */}
-        <p className="text-sm text-red-400">{error ? error : "\u00A0"}</p>
+      {error && <p role="alert" className="mt-4 rounded-xl border border-[#ecd9d3] bg-[#fff7f4] px-3.5 py-3 text-sm text-[#9a4e3e]">{error}</p>}
 
-        {/* Submit button */}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white transition hover:bg-blue-500 active:scale-[0.98] disabled:opacity-50"
-        >
+      <div className="mt-7 flex flex-col-reverse gap-2 border-t border-[#edf0ed] pt-5 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#65736a] transition hover:bg-[#f3f6f3]">{t("common.cancel")}</button>
+        <button type="submit" disabled={submitting} className="rounded-xl bg-[#174f40] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#206650] disabled:cursor-not-allowed disabled:opacity-60">
           {submitting ? t("devices.saving") : t("devices.save")}
         </button>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }

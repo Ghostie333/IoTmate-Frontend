@@ -4,48 +4,31 @@ import { RuleType } from "../../types/rules/RuleDto";
 import { toErrorMessage } from "../../api/http";
 import { useTranslation } from "react-i18next";
 import type { CreateRuleDto } from "../../types/rules/CreateRuleDto";
+import { Icon } from "../../components/Icon";
 
 interface CreateRuleFormProps {
   roomId: string;
-  onRuleCreated: () => void;
+  onRuleCreated: () => void | Promise<void>;
   onClose: () => void;
 }
 
-export function CreateRuleForm({
-  roomId,
-  onRuleCreated,
-  onClose,
-}: CreateRuleFormProps) {
+const inputClass = "w-full rounded-xl border border-[#dce5dc] bg-white px-3.5 py-3 text-sm text-[#20332a] placeholder:text-[#9aa59c] outline-none transition focus:border-[#5a9272] focus:ring-4 focus:ring-[#5a9272]/10";
+
+export function CreateRuleForm({ roomId, onRuleCreated, onClose }: CreateRuleFormProps) {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<CreateRuleDto>({ name: "", ruleType: RuleType.Time });
 
-  const [form, setForm] = useState<CreateRuleDto>({
-    name: "",
-    ruleType: RuleType.Time,
-  });
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-  ) => {
-    const { name, value } = e.target;
-
-    if (name === "ruleType") {
-      setForm((prev) => ({ ...prev, [name]: Number(value) as RuleType }));
-    } else {
-      setForm((prev) => ({ ...prev, [name]: value }));
-    }
-  };
-
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setSubmitting(true);
     setError(null);
 
     try {
-      await createRule(roomId, form);
+      await createRule(roomId, { ...form, name: form.name.trim() });
+      await onRuleCreated();
       onClose();
-      onRuleCreated();
     } catch (err) {
       setError(toErrorMessage(err, t));
     } finally {
@@ -53,72 +36,74 @@ export function CreateRuleForm({
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-slate-700 bg-slate-950/60 p-2.5 text-sm text-slate-100 placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
-
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 shadow-xl max-h-[90vh] overflow-y-auto">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white">{t("rules.addRule")}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-2.5 py-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-            aria-label="Close"
-          >
-            &times;
-          </button>
+    <form onSubmit={handleSubmit} className="p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f2eee5] text-[#916c3f]">
+            <Icon name="rule" size={19} />
+          </span>
+          <h2 className="mt-4 text-xl font-semibold tracking-[-0.035em] text-[#20332a]">{t("rules.addRule")}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#748078]">{t("rules.createDescription")}</p>
         </div>
+        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg p-2 text-[#7b877e] transition hover:bg-[#f1f4f1] hover:text-[#20332a]">
+          <Icon name="close" size={18} />
+        </button>
+      </div>
 
-        {/* Name */}
-        <div className="flex flex-col gap-2">
-          <label htmlFor="name" className="text-sm font-medium text-slate-300">
-            {t("rules.columnName")}
-          </label>
+      <div className="mt-6 space-y-5">
+        <div className="rounded-xl border border-[#e7ece6] bg-[#f7f9f6] px-3.5 py-3 text-xs leading-5 text-[#748078]">
+          {t("rules.createDetailsLater")}
+        </div>
+        <div>
+          <label htmlFor="rule-name" className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("rules.columnName")}</label>
           <input
-            type="text"
+            autoFocus
+            id="rule-name"
             name="name"
-            id="name"
             value={form.name}
-            onChange={handleChange}
-            required
+            onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
             className={inputClass}
+            maxLength={80}
+            required
           />
         </div>
+        <fieldset>
+          <legend className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("rules.columnType")}</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              { value: RuleType.Time, icon: "clock" as const, title: t("rules.typeTime"), detail: t("rules.timeDescription") },
+              { value: RuleType.Reading, icon: "sensor" as const, title: t("rules.typeReading"), detail: t("rules.readingDescription") },
+            ].map((option) => {
+              const selected = form.ruleType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setForm((current) => ({ ...current, ruleType: option.value }))}
+                  className={`rounded-xl border p-4 text-left transition ${selected ? "border-[#73a184] bg-[#f1f7f1] ring-2 ring-[#73a184]/15" : "border-[#e1e8e1] bg-white hover:border-[#c5d6c9]"}`}
+                >
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${selected ? "bg-[#e2efe4] text-[#28634d]" : "bg-[#f3f5f2] text-[#748178]"}`}>
+                    <Icon name={option.icon} size={17} />
+                  </span>
+                  <span className="mt-3 block text-sm font-semibold text-[#2b3c32]">{option.title}</span>
+                  <span className="mt-1 block text-xs leading-5 text-[#7a867d]">{option.detail}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
 
-        {/* Rule Type */}
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="ruleType"
-            className="text-sm font-medium text-slate-300"
-          >
-            {t("rules.columnType")}
-          </label>
-          <select
-            name="ruleType"
-            id="ruleType"
-            value={form.ruleType}
-            onChange={handleChange}
-            className={inputClass}
-          >
-            <option value={RuleType.Time}>{t("rules.typeTime")}</option>
-            <option value={RuleType.Reading}>{t("rules.typeReading")}</option>
-          </select>
-        </div>
+      {error && <p role="alert" className="mt-4 rounded-xl border border-[#ecd9d3] bg-[#fff7f4] px-3.5 py-3 text-sm text-[#9a4e3e]">{error}</p>}
 
-        {/* Error field */}
-        <p className="text-sm text-red-400">{error ? error : "\u00A0"}</p>
-
-        {/* Submit button */}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white transition hover:bg-blue-500 active:scale-[0.98] disabled:opacity-50"
-        >
+      <div className="mt-7 flex flex-col-reverse gap-2 border-t border-[#edf0ed] pt-5 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#65736a] transition hover:bg-[#f3f6f3]">{t("common.cancel")}</button>
+        <button type="submit" disabled={submitting} className="rounded-xl bg-[#174f40] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#206650] disabled:cursor-not-allowed disabled:opacity-60">
           {submitting ? t("rules.adding") : t("rules.add")}
         </button>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }
