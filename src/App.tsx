@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import { GuestOnly, RequireAuth } from "./components/RouteGuards";
@@ -12,8 +13,12 @@ import { useTranslation } from "react-i18next";
 
 function AppFrame() {
   const { pathname } = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isAuthPage = pathname === "/login" || pathname === "/register";
+
+  useEffect(() => {
+    document.documentElement.lang = i18n.language.toLowerCase().startsWith("en") ? "en" : "pl";
+  }, [i18n.language]);
 
   return (
     <div className="min-h-screen bg-[#f3f5f2] text-[#17241f]">
