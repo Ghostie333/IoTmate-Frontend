@@ -6,6 +6,7 @@ import { Icon } from "../../components/Icon";
 import { useRoomDevices } from "../../hooks/useRoomDevices";
 import {
   DeviceType,
+  ReadingLabelKey,
   type RoomDevice,
 } from "../../types/devices/DeviceDto";
 import {
@@ -60,12 +61,29 @@ export function UpdateRuleForm({ roomId, rule, onUpdated, onClose }: UpdateRuleF
 
   const sourceDevices = devices.filter((device) => device.deviceType === DeviceType.Sensor);
   const targetDevices = devices.filter((device) => device.deviceType === DeviceType.PowerStrip);
+  const selectedSource = sourceDevices.find((device) => device.deviceId === form.sourceDeviceId);
+  const discoveredFields = Object.keys(selectedSource?.lastReading ?? {});
+  const sensorFields = [...new Set([
+    ...(discoveredFields.length > 0 ? discoveredFields : ["temperature", "humidity"]),
+    ...(form.sensorFieldName ? [form.sensorFieldName] : []),
+  ])];
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = event.target;
     if (type === "checkbox") {
       const checked = (event.target as HTMLInputElement).checked;
       setForm((current) => ({ ...current, [name]: checked }));
+      return;
+    }
+
+    if (name === "sourceDeviceId") {
+      const source = sourceDevices.find((device) => device.deviceId === value);
+      const fields = Object.keys(source?.lastReading ?? {});
+      setForm((current) => ({
+        ...current,
+        sourceDeviceId: value || null,
+        sensorFieldName: (fields.length > 0 ? fields : ["temperature", "humidity"])[0] ?? null,
+      }));
       return;
     }
 
@@ -176,7 +194,13 @@ export function UpdateRuleForm({ roomId, rule, onUpdated, onClose }: UpdateRuleF
             </div>
             <div>
               <label htmlFor="sensorFieldName" className="mb-1.5 block text-xs font-medium text-[#68766d]">{t("rules.sensorFieldName")}</label>
-              <input type="text" name="sensorFieldName" id="sensorFieldName" placeholder="temperature" value={form.sensorFieldName ?? ""} onChange={handleChange} className={inputClass} required />
+              <select name="sensorFieldName" id="sensorFieldName" value={form.sensorFieldName ?? ""} onChange={handleChange} className={inputClass} required>
+                <option value="">{t("common.select")}</option>
+                {sensorFields.map((field) => (
+                  <option key={field} value={field}>{t(ReadingLabelKey[field] ?? field)}</option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs leading-5 text-[#849087]">{t("rules.sensorFieldHint")}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

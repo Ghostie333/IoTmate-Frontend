@@ -4,6 +4,7 @@ import { createRoom } from "../../api/roomApi";
 import { toErrorMessage } from "../../api/http";
 import { Icon } from "../../components/Icon";
 import type { CreateRoomDto } from "../../types/rooms/CreateRoomDto";
+import { getBrowserTimeZone, TIME_ZONE_GROUPS } from "../../utils/timeZones";
 
 interface NewRoomFormProps {
   onRoomCreated: () => void;
@@ -14,7 +15,10 @@ const inputClass = "w-full rounded-xl border border-[#dce5dc] bg-white px-3.5 py
 
 export default function NewRoomForm({ onRoomCreated, onClose }: NewRoomFormProps) {
   const { t } = useTranslation();
-  const [roomForm, setRoomForm] = useState<CreateRoomDto>({ name: "", timeZoneId: "" });
+  const [roomForm, setRoomForm] = useState<CreateRoomDto>(() => ({
+    name: "",
+    timeZoneId: getBrowserTimeZone(),
+  }));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +29,7 @@ export default function NewRoomForm({ onRoomCreated, onClose }: NewRoomFormProps
 
     try {
       await createRoom({ ...roomForm, name: roomForm.name.trim(), timeZoneId: roomForm.timeZoneId.trim() });
-      setRoomForm({ name: "", timeZoneId: "" });
+      setRoomForm({ name: "", timeZoneId: getBrowserTimeZone() });
       await onRoomCreated();
       onClose();
     } catch (err) {
@@ -67,15 +71,23 @@ export default function NewRoomForm({ onRoomCreated, onClose }: NewRoomFormProps
         </div>
         <div>
           <label htmlFor="timeZoneId" className="mb-2 block text-sm font-medium text-[#3d4d43]">{t("rooms.timezone")}</label>
-          <input
+          <select
             id="timeZoneId"
             name="timeZoneId"
             value={roomForm.timeZoneId}
             onChange={(event) => setRoomForm((current) => ({ ...current, timeZoneId: event.target.value }))}
-            placeholder="Europe/Warsaw"
             className={inputClass}
             required
-          />
+          >
+            <option value="" disabled>{t("rooms.selectTimeZone")}</option>
+            {TIME_ZONE_GROUPS.map((group) => (
+              <optgroup key={group.region} label={t(`rooms.timeZoneRegions.${group.region}`, { defaultValue: group.region })}>
+                {group.zones.map((timeZoneId) => (
+                  <option key={timeZoneId} value={timeZoneId}>{timeZoneId}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
           <p className="mt-1.5 text-xs leading-5 text-[#849087]">{t("rooms.timeZoneHint")}</p>
         </div>
       </div>
